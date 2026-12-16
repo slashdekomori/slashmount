@@ -42,9 +42,12 @@ _sm_mount() {
   [[ -n $host ]] || { _sm_usage >&2; return 1 }
   _sm_valid "$name" || return 1
   (( $+commands[sshfs] )) || { print -u2 "sm: sshfs is not installed"; return 1 }
-  if [[ -n $identity && ! -r $identity ]]; then
-    print -u2 "sm: key '$identity' is not readable"
-    return 1
+  if [[ -n $identity ]]; then
+    if [[ ! -r $identity ]]; then
+      print -u2 "sm: key '$identity' is not readable"
+      return 1
+    fi
+    identity=${identity:A}
   fi
   dir=$SM_ROOT/$name
 

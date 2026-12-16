@@ -69,7 +69,7 @@ sm -i .ssh/keys/shell dekomori@10.0.0.189 # ~/mnt/10.0.0.189
 ```
 
 - Default name: host without `user@` prefix.
-- `-i <key>`: passes `IdentityFile=<key>` to `sshfs`; key must be readable.
+- `-i <key>`: passes `IdentityFile=<key>` to `sshfs`; key must be readable; relative paths resolved from current directory.
 - Allowed names: letters, digits, `. _ @ -`.
 - Non-empty local directory: mount refused; local files are never hidden.
 - Existing mount name:
