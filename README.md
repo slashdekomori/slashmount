@@ -53,7 +53,7 @@ sm umount
 
 | Command | Action |
 | --- | --- |
-| `sm <host>[:path] [name]` | mount (default: remote home, `~/mnt/<host>`) |
+| `sm [-i <key>] <host>[:path] [name]` | mount (default: remote home, `~/mnt/<host>`) |
 | `sm ls` | list mounts |
 | `sm cd <name>` | enter a mount |
 | `sm umount [name]` | unmount one, or all |
@@ -61,13 +61,15 @@ sm umount
 ### Mount
 
 ```bash
-sm alice@web                  # ~/mnt/web
-sm alice@web:/srv/data        # ~/mnt/web
-sm alice@web:/srv/data data   # ~/mnt/data
-sm web                        # ~/mnt/web
+sm alice@web                              # ~/mnt/web
+sm alice@web:/srv/data                    # ~/mnt/web
+sm alice@web:/srv/data data               # ~/mnt/data
+sm web                                    # ~/mnt/web
+sm -i .ssh/keys/shell dekomori@10.0.0.189 # ~/mnt/10.0.0.189
 ```
 
 - Default name: host without `user@` prefix.
+- `-i <key>`: passes `IdentityFile=<key>` to `sshfs`; key must be readable.
 - Allowed names: letters, digits, `. _ @ -`.
 - Non-empty local directory: mount refused; local files are never hidden.
 - Existing mount name:
@@ -110,7 +112,8 @@ sm umount       # unmount all
 ### Tab completion
 
 - Requires `compinit` loaded before sourcing `sm.zsh`.
-- First argument: `ls`, `cd`, `umount`, and non-wildcard host aliases from `~/.ssh/config`.
+- First argument: `-i`, `ls`, `cd`, `umount`, and non-wildcard host aliases from `~/.ssh/config`.
+- After `sm -i`: completes key files, then host aliases.
 - Second argument to `sm cd` / `sm umount`: active mount names.
 
 ---

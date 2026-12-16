@@ -3,10 +3,10 @@ typeset -g SM_ROOT="${SM_ROOT:-$HOME/mnt}"
 
 _sm_usage() {
   print -r -- "usage:
-  sm <host>[:path] [name]   mount (default: remote home, $SM_ROOT/<host>)
-  sm ls                     list mounts
-  sm cd <name>              enter a mount
-  sm umount [name]          unmount one, or all"
+  sm [-i <key>] <host>[:path] [name]   mount (default: remote home, $SM_ROOT/<host>)
+  sm ls                                list mounts
+  sm cd <name>                         enter a mount
+  sm umount [name]                     unmount one, or all"
 }
 
 # names of sshfs mounts directly under SM_ROOT
@@ -33,7 +33,8 @@ _sm_valid() {
 }
 
 _sm_mount() {
-  local spec=$1 host remote name dir
+  local spec=$1 host remote name dir identity=$3
+  local -a sshfs_args
   host=${spec%%:*}
   remote=
   [[ $spec == *:* ]] && remote=${spec#*:}
@@ -41,6 +42,10 @@ _sm_mount() {
   [[ -n $host ]] || { _sm_usage >&2; return 1 }
   _sm_valid "$name" || return 1
   (( $+commands[sshfs] )) || { print -u2 "sm: sshfs is not installed"; return 1 }
+  if [[ -n $identity && ! -r $identity ]]; then
+    print -u2 "sm: key '$identity' is not readable"
+    return 1
+  fi
   dir=$SM_ROOT/$name
 
   if _sm_names | grep -qxF -- "$name"; then
@@ -62,8 +67,9 @@ _sm_mount() {
     return 1
   fi
 
-  if sshfs "$host:$remote" "$dir" \
-       -o reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,idmap=user; then
+  sshfs_args=(-o reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,idmap=user)
+  [[ -n $identity ]] && sshfs_args+=(-o "IdentityFile=$identity")
+  if sshfs "$host:$remote" "$dir" "${sshfs_args[@]}"; then
     print "sm: mounted $host:$remote at $dir"
   else
     rmdir -- "$dir" 2>/dev/null
@@ -88,7 +94,15 @@ _sm_umount_one() {
 
 sm() {
   emulate -L zsh
-  local name rc=0
+  local name rc=0 identity=
+  if [[ $1 == -i ]]; then
+    if [[ -z $2 ]]; then
+      _sm_usage >&2
+      return 1
+    fi
+    identity=$2
+    shift 2
+  fi
   case $1 in
     ''|-h|--help) _sm_usage ;;
     ls)
@@ -113,18 +127,22 @@ sm() {
         _sm_umount_one "$name"
       fi ;;
     -*) _sm_usage >&2; return 1 ;;
-    *) _sm_mount "$1" "$2" ;;
+    *) _sm_mount "$1" "$2" "$identity" ;;
   esac
 }
 
 _sm_complete() {
   local -a hosts names
   names=(${(f)"$(_sm_names)"})
+  hosts=(${(f)"$(awk 'tolower($1)=="host"{for(i=2;i<=NF;i++) if($i !~ /[*?!]/) print $i}' ~/.ssh/config 2>/dev/null)"})
   if (( CURRENT == 2 )); then
-    hosts=(${(f)"$(awk 'tolower($1)=="host"{for(i=2;i<=NF;i++) if($i !~ /[*?!]/) print $i}' ~/.ssh/config 2>/dev/null)"})
-    compadd -- ls cd umount $hosts
+    compadd -- -i ls cd umount $hosts
+  elif (( CURRENT == 3 )) && [[ $words[2] == -i ]]; then
+    _files
   elif (( CURRENT == 3 )) && [[ $words[2] == (cd|umount) ]]; then
     compadd -- $names
+  elif (( CURRENT == 4 )) && [[ $words[2] == -i ]]; then
+    compadd -- $hosts
   fi
 }
 (( $+functions[compdef] )) && compdef _sm_complete sm
